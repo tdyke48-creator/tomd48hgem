@@ -57,10 +57,13 @@ WANTED_CLIENTS = [
     "Cosy Club",
     "Malmaison",
     "Hotel du Vin",
+    "Loungers",
+    "The Lounges",
     "Vapiano",
     "Country Village Inns",
     "Coaching Inn Group",
     "The Coaching Inn Group",
+    "Longbow Venues",
     "Troia",
     "Botanist",
     "The Botanist",
@@ -89,6 +92,12 @@ WANTED_VENUES = [
 # The only days normal (non-hotel) visits can be booked for. Put [] to allow any day.
 NORMAL_DAYS = ["Friday", "Saturday", "Sunday"]
 
+# Days a particular company's visits can be booked for. This replaces NORMAL_DAYS
+# for that company only. To add another, copy the line and change the name and days.
+VENDOR_DAYS = {
+    "Gambetta": ["Friday", "Saturday"],
+}
+
 # Vendors allowed to be further away than the normal limit (in km)
 VENDOR_MAX_KM = {
     "Longbow Venues": 120,
@@ -104,9 +113,7 @@ WANTED_HOTEL_CLIENTS = [
     "Q Hotels",
     "Dakota Hotels",
     "Leonardo",
-    "Leonardo Hotels",
     "Hyll Hotel",
-    "Longbow Venues",
     "Andrew Brownsword Hotels",
     "Champneys Resorts",
     "Champneys",
@@ -124,7 +131,7 @@ HOTEL_DAYS = ["Friday", "Saturday"]
 
 # ANY overnight stay, from ANY vendor, is also booked if it is within this many km
 # (straight line, roughly a two hour drive). Put 0 to switch this off.
-ANY_HOTEL_MAX_KM = 140
+ANY_HOTEL_MAX_KM = 200
 
 # Venues you never want booked automatically. Put part of the venue name (copied
 # from the second line of an alert) between the brackets, each in its own quote marks.
@@ -331,6 +338,9 @@ def find_booking_date(job):
         max_km = MAX_DISTANCE_KM
         if not (on_list(job, WANTED_CLIENTS) or venue_on_wanted_list(job)):
             return None
+        for name, days in VENDOR_DAYS.items():
+            if name.lower() in client or name.lower() in venue:
+                allowed_days = flat(days)
 
     for name, km in VENDOR_MAX_KM.items():
         if name.lower() in client and max_km:
@@ -509,6 +519,7 @@ def run_test():
     every_day = make_dates(range(1, 60))
     monday_only = [d for d in every_day if date.fromisoformat(d[:10]).weekday() == 0]
     tuesday_only = [d for d in every_day if date.fromisoformat(d[:10]).weekday() == 1]
+    sunday_only = [d for d in every_day if date.fromisoformat(d[:10]).weekday() == 6]
     too_soon = make_dates(range(1, MIN_DAYS_AHEAD))
 
     normal_vendor = WANTED_CLIENTS[0] if WANTED_CLIENTS else "No vendor set"
@@ -543,6 +554,7 @@ def run_test():
         ("Gambetta San Lorenzo", fake("Gambetta", 25, every_day, venue="Gambetta - San Lorenzo, Warrington"), True),
         ("Gambetta Grill on the Square", fake("Gambetta", 25, every_day, venue="Gambetta - The Grill on The Square, Warrington"), True),
         ("Gambetta Las Ramblas", fake("Gambetta", 25, every_day, venue="Gambetta - Las Ramblas, Warrington"), False),
+        ("Gambetta, Sundays only", fake("Gambetta", 25, sunday_only, venue="Gambetta - San Lorenzo, Warrington"), False),
     ]
 
     lines = []
@@ -557,6 +569,8 @@ def run_test():
                 ok = False
             allowed = HOTEL_DAYS if is_hotel_job(job) else NORMAL_DAYS
             if allowed and day.strftime("%A") not in allowed:
+                ok = False
+            if "Gambetta" in name and day.strftime("%A") == "Sunday":
                 ok = False
         lines.append(f"{'PASS' if ok else 'FAIL'}: {name} -> {shown}")
 
