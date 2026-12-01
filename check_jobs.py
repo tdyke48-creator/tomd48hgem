@@ -57,13 +57,10 @@ WANTED_CLIENTS = [
     "Cosy Club",
     "Malmaison",
     "Hotel du Vin",
-    "Loungers",
-    "The Lounges",
     "Vapiano",
     "Country Village Inns",
     "Coaching Inn Group",
     "The Coaching Inn Group",
-    "Longbow Venues",
     "Troia",
     "Botanist",
     "The Botanist",
@@ -78,16 +75,14 @@ WANTED_CLIENTS = [
     "Lake Vyrnwy Hotel & Spa",
     "Pranzo",
     "Pranzo Italian",
+    "Gambetta",
 ]
 MAX_DISTANCE_KM = 70
 
 # Individual venues you want from a company WITHOUT approving the whole company.
-# Each entry is (part of the company name, part of the venue name).
-WANTED_VENUES = [
-    ("Gambetta", "San Lorenzo"),
-    ("Gambetta", "Grill on the Square"),
-    ("Gambetta", "The Grill on the Square"),
-]
+# Each entry is (part of the company name, part of the venue name). Not needed for
+# Gambetta any more, because the whole company is approved above.
+WANTED_VENUES = []
 
 # The only days normal (non-hotel) visits can be booked for. Put [] to allow any day.
 NORMAL_DAYS = ["Friday", "Saturday", "Sunday"]
@@ -131,12 +126,22 @@ HOTEL_DAYS = ["Friday", "Saturday"]
 
 # ANY overnight stay, from ANY vendor, is also booked if it is within this many km
 # (straight line, roughly a two hour drive). Put 0 to switch this off.
-ANY_HOTEL_MAX_KM = 200
+ANY_HOTEL_MAX_KM = 140
 
-# Venues you never want booked automatically. Put part of the venue name (copied
-# from the second line of an alert) between the brackets, each in its own quote marks.
-# This always wins over every list above.
-NEVER_BOOK_VENUES = ["Las Ramblas"]
+# Venues you never want booked automatically, for any company. Put part of the venue
+# name (copied from the second line of an alert) between the brackets, each in its
+# own quote marks. This always wins over every list above.
+NEVER_BOOK_VENUES = []
+
+# Venues you never want from ONE company. Each entry is
+# (part of the company name, part of the venue name). This always wins too.
+NEVER_BOOK_COMPANY_VENUES = [
+    ("Gambetta", "Terrace"),
+    ("Gambetta", "Gin and Cigar"),
+    ("Gambetta", "Gin & Cigar"),
+    ("Gambetta", "Cigar Bar"),
+    ("Gambetta", "Wine Bar"),
+]
 
 # Job numbers you never want booked
 NEVER_BOOK_IDS = []
@@ -262,6 +267,16 @@ def venue_on_wanted_list(job):
     )
 
 
+def blocked_company_venue(job):
+    """True if the job is a venue you blocked for one particular company."""
+    client = (job.get("clientName") or "").lower()
+    venue = (job.get("visitName") or "").lower()
+    return any(
+        (c.lower() in client or c.lower() in venue) and v.lower() in venue
+        for c, v in NEVER_BOOK_COMPANY_VENUES
+    )
+
+
 def venue_on_cooldown(job, venues):
     """True if this venue was booked recently and should be left alone."""
     if not VENUE_COOLDOWN_DAYS:
@@ -323,6 +338,9 @@ def find_booking_date(job):
         return None
 
     if any(b.lower() in venue for b in NEVER_BOOK_VENUES):
+        return None
+
+    if blocked_company_venue(job):
         return None
 
     if is_hotel_job(job):
@@ -551,10 +569,13 @@ def run_test():
         ("Vendor not on your list", fake("Random Vendor", 30, every_day), False),
         ("Unlisted hotel, 100km away", fake("Random Hotel Co", 100, every_day, stay), near_ok),
         ("Unlisted hotel, 300km away", fake("Random Hotel Co", 300, every_day, stay), False),
+        ("Gambetta Las Ramblas", fake("Gambetta", 25, every_day, venue="Gambetta - Las Ramblas, Warrington"), True),
         ("Gambetta San Lorenzo", fake("Gambetta", 25, every_day, venue="Gambetta - San Lorenzo, Warrington"), True),
         ("Gambetta Grill on the Square", fake("Gambetta", 25, every_day, venue="Gambetta - The Grill on The Square, Warrington"), True),
-        ("Gambetta Las Ramblas", fake("Gambetta", 25, every_day, venue="Gambetta - Las Ramblas, Warrington"), False),
+        ("Gambetta Terrace Gin Bar", fake("Gambetta", 25, every_day, venue="Gambetta - The Terrace Gin and Cigar Bar, Warrington"), False),
+        ("Gambetta Wine Bar", fake("Gambetta", 25, every_day, venue="Gambetta - Wine Bar, Warrington"), False),
         ("Gambetta, Sundays only", fake("Gambetta", 25, sunday_only, venue="Gambetta - San Lorenzo, Warrington"), False),
+        ("Other company wine bar", fake(normal_vendor, 30, every_day, venue="Test Wine Bar"), True),
     ]
 
     lines = []
