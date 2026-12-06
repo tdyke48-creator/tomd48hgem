@@ -76,7 +76,7 @@ WANTED_CLIENTS = [
     "Pranzo",
     "Pranzo Italian",
     "Gambetta",
-    "Tattu,
+    "Tattu",
 ]
 MAX_DISTANCE_KM = 70
 
