@@ -145,7 +145,7 @@ NEVER_BOOK_COMPANY_VENUES = [
 ]
 
 # Job numbers you never want booked
-NEVER_BOOK_IDS = []
+NEVER_BOOK_IDS = ["23438735"]
 
 # After a venue is booked, don't book that venue again for this many days.
 # This stops a cancelled visit being re-booked. Put 0 to switch off.
